@@ -106,7 +106,12 @@ def test_pdf_and_image_extraction(desktop_settings: DesktopSettings) -> None:
     img_res = extract_certificate_text(
         raw_bytes=buf.getvalue(), mime_type="image/png", settings=desktop_settings
     )
-    assert img_res.method in {"tesseract_ocr", "windows_winrt_ocr", "ocr_unavailable"}
+    assert img_res.method in {
+        "tesseract_ocr",
+        "windows_winrt_ocr",
+        "macos_vision_ocr",
+        "ocr_unavailable",
+    }
 
 
 def test_token_encryption_and_secret_not_exposed(
