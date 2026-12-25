@@ -140,8 +140,12 @@ jobs:
           done
           curl -sf -H "X-Desktop-Token: ci-smoke-secret" http://127.0.0.1:8765/api/ai/setup | head -c 400
           echo ""
+          curl -sf -H "X-Desktop-Token: ci-smoke-secret" http://127.0.0.1:8765/api/settings | head -c 400
+          echo ""
           test -f "$DATA_TMP/linkedin_handler.db"
           test -f "$DATA_TMP/.master.key.dpapi"
+          cat "$DATA_TMP/.master.key.dpapi" | head -c 32
+          echo ""
           kill "$BACK_PID" || true
           wait "$BACK_PID" 2>/dev/null || true
 
