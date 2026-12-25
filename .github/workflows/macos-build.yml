@@ -105,6 +105,13 @@ jobs:
           MOUNT_DIR="$(mktemp -d)"
           hdiutil attach "$DMG_PATH" -nobrowse -readonly -mountpoint "$MOUNT_DIR"
           cleanup() {
+            if [ -n "${BACK_PID:-}" ]; then
+              kill "$BACK_PID" >/dev/null 2>&1 || true
+              wait "$BACK_PID" 2>/dev/null || true
+            fi
+            if [ -n "${KC_ACCOUNT:-}" ]; then
+              /usr/bin/security delete-generic-password -a "$KC_ACCOUNT" -s "com.linkedinhandler.desktop.masterkey" >/dev/null 2>&1 || true
+            fi
             hdiutil detach "$MOUNT_DIR" -force || true
             rmdir "$MOUNT_DIR" || true
           }
@@ -129,25 +136,64 @@ jobs:
           "$APP_DIR/Contents/Resources/backend/linkedin-handler-ocr" "$OCR_TMP"
 
           DATA_TMP="$(mktemp -d)"
-          LINKEDIN_HANDLER_DATA_DIR="$DATA_TMP" DESKTOP_API_SECRET="ci-smoke-secret" "$APP_DIR/Contents/Resources/backend/linkedin-handler-backend" &
-          BACK_PID=$!
-          for i in $(seq 1 40); do
-            if curl -sf http://127.0.0.1:8765/health; then
-              echo ""
-              break
-            fi
-            sleep 0.5
-          done
+          TEST_TOKEN="ci-smoke-synthetic-secret-token"
+          start_backend() {
+            LINKEDIN_HANDLER_DATA_DIR="$DATA_TMP" DESKTOP_API_SECRET="ci-smoke-secret" "$APP_DIR/Contents/Resources/backend/linkedin-handler-backend" &
+            BACK_PID=$!
+            for i in $(seq 1 40); do
+              if curl -sf http://127.0.0.1:8765/health; then
+                echo ""
+                return 0
+              fi
+              sleep 0.5
+            done
+            return 1
+          }
+
+          start_backend
           curl -sf -H "X-Desktop-Token: ci-smoke-secret" http://127.0.0.1:8765/api/ai/setup | head -c 400
           echo ""
-          curl -sf -H "X-Desktop-Token: ci-smoke-secret" http://127.0.0.1:8765/api/settings | head -c 400
-          echo ""
-          test -f "$DATA_TMP/linkedin_handler.db"
-          test -f "$DATA_TMP/.master.key.dpapi"
-          cat "$DATA_TMP/.master.key.dpapi" | head -c 32
-          echo ""
+
+          # Trigger real master-key initialization + encrypted persistence via packaged backend API
+          curl -sf -X PATCH \
+            -H "Content-Type: application/json" \
+            -H "X-Desktop-Token: ci-smoke-secret" \
+            -d "{\"github_token\":\"$TEST_TOKEN\"}" \
+            http://127.0.0.1:8765/api/settings | grep -q '"github_token_configured":true'
+
           kill "$BACK_PID" || true
           wait "$BACK_PID" 2>/dev/null || true
+          BACK_PID=""
+
+          # Restart packaged backend against the same data directory to confirm Keychain/key reload and persistence
+          start_backend
+
+          set -x
+          test -f "$DATA_TMP/linkedin_handler.db"
+          test -f "$DATA_TMP/.master.key.dpapi"
+          if grep -q '^KEYCHAIN:' "$DATA_TMP/.master.key.dpapi"; then
+            { set +x; } 2>/dev/null
+            KC_ACCOUNT="$(sed 's/^KEYCHAIN://' "$DATA_TMP/.master.key.dpapi" | tr -d '\r\n')"
+            /usr/bin/security find-generic-password -a "$KC_ACCOUNT" -s "com.linkedinhandler.desktop.masterkey" >/dev/null
+            echo "Verified macOS Keychain master key item exists (KEYCHAIN marker, secret not printed)."
+            set -x
+          else
+            grep -q '^RAW:' "$DATA_TMP/.master.key.dpapi"
+            echo "Keychain unavailable on runner; verified RAW key fallback marker (secret not printed)."
+          fi
+          ! grep -aFq "$TEST_TOKEN" "$DATA_TMP/linkedin_handler.db"
+          ! grep -aFq "$TEST_TOKEN" "$DATA_TMP/.master.key.dpapi"
+          curl -sf -H "X-Desktop-Token: ci-smoke-secret" http://127.0.0.1:8765/api/settings | grep -q '"github_token_configured":true'
+          curl -sf -X PATCH \
+            -H "Content-Type: application/json" \
+            -H "X-Desktop-Token: ci-smoke-secret" \
+            -d '{"clear_github_token":true}' \
+            http://127.0.0.1:8765/api/settings | grep -q '"github_token_configured":false'
+          { set +x; } 2>/dev/null
+
+          kill "$BACK_PID" || true
+          wait "$BACK_PID" 2>/dev/null || true
+          BACK_PID=""
 
       - name: Upload macOS DMG and SHA256 artifact (${{ matrix.arch }})
         uses: actions/upload-artifact@v4
