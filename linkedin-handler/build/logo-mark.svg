@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <path
+    d="M32 6L54 18.7V45.3L32 58L10 45.3V18.7L32 6Z"
+    stroke="currentColor"
+    stroke-width="4.2"
+    stroke-linejoin="miter"
+  />
+  <path d="M32 10V54" stroke="currentColor" stroke-width="4.2" stroke-linecap="square"/>
+  <path d="M20.5 21V42.5H27.5" stroke="currentColor" stroke-width="4.2" stroke-linecap="square" stroke-linejoin="miter"/>
+  <path d="M32 32H43.5M43.5 21V42.5" stroke="#A1A1AA" stroke-width="4.2" stroke-linecap="square"/>
+</svg>

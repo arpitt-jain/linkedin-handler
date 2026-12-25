@@ -1,0 +1,7 @@
+{
+  "include": ["handler_app", "tests", "run_server.py"],
+  "extraPaths": [".", "../../backend", "pilot_shared"],
+  "venvPath": ".",
+  "venv": ".venv",
+  "pythonVersion": "3.13"
+}

@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
+  <rect width="512" height="512" rx="108" fill="#0D0D10"/>
+  <rect x="16" y="16" width="480" height="480" rx="94" stroke="#27272D" stroke-width="4"/>
+  <!-- Outer Hexagon Frame -->
+  <path
+    d="M256 76L408 164V348L256 436L104 348V164L256 76Z"
+    stroke="#F4F4F5"
+    stroke-width="26"
+    stroke-linejoin="miter"
+  />
+  <!-- Central Architectural Spine -->
+  <path d="M256 98V414" stroke="#F4F4F5" stroke-width="26" stroke-linecap="square"/>
+  <!-- Left L Monogram -->
+  <path d="M168 176V334H220" stroke="#F4F4F5" stroke-width="26" stroke-linecap="square" stroke-linejoin="miter"/>
+  <!-- Right H Right Arm + Bridge -->
+  <path d="M256 256H344M344 176V334" stroke="#A1A1AA" stroke-width="26" stroke-linecap="square"/>
+</svg>

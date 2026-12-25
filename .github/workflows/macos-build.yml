@@ -1,0 +1,156 @@
+name: Build LinkedIn Handler macOS Installers
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - ci/macos-build
+      - feat/site-redesign-v2
+    paths:
+      - "linkedin-handler/**"
+      - "backend/app/**"
+      - ".github/workflows/macos-build.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: macos-build-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build-macos:
+    name: Build macOS (${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: arm64
+            runner: macos-15
+            dmg_name: LinkedIn-Handler-macOS-arm64.dmg
+            file_arch: arm64
+          - arch: x64
+            runner: macos-15-intel
+            dmg_name: LinkedIn-Handler-macOS-x64.dmg
+            file_arch: x86_64
+
+    defaults:
+      run:
+        working-directory: linkedin-handler
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Verify runner tools and CMake
+        run: |
+          uname -a
+          sw_vers
+          which cmake || brew install cmake
+          which xcrun
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: linkedin-handler/package-lock.json
+
+      - name: Set up Python 3.13
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: linkedin-handler/backend/requirements.txt
+
+      - name: Install frontend and Electron dependencies
+        run: npm ci
+
+      - name: Create backend virtual environment and install dependencies
+        working-directory: linkedin-handler/backend
+        run: |
+          python3 -m venv .venv
+          ./.venv/bin/python -m pip install --upgrade pip
+          ./.venv/bin/pip install -r requirements.txt pytest ruff pyinstaller
+
+      - name: Run backend tests and Ruff lint
+        working-directory: linkedin-handler/backend
+        run: |
+          ./.venv/bin/python -m pytest -v --tb=short
+          ./.venv/bin/python -m ruff check .
+
+      - name: Run frontend typecheck, lint, and Vitest
+        run: |
+          npm run typecheck
+          npm run lint
+          npm run test
+
+      - name: Package macOS DMG (${{ matrix.arch }})
+        env:
+          TARGET_ARCH: ${{ matrix.arch }}
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+        run: |
+          npm run package:mac:${{ matrix.arch }}
+
+      - name: Smoke-test packaged DMG, native binaries, OCR, and backend API
+        shell: bash
+        run: |
+          DMG_PATH="release/${{ matrix.dmg_name }}"
+          test -f "$DMG_PATH"
+          shasum -a 256 "$DMG_PATH" > "release/${{ matrix.dmg_name }}.sha256"
+          cat "release/${{ matrix.dmg_name }}.sha256"
+
+          MOUNT_DIR="$(mktemp -d)"
+          hdiutil attach "$DMG_PATH" -nobrowse -readonly -mountpoint "$MOUNT_DIR"
+          cleanup() {
+            hdiutil detach "$MOUNT_DIR" -force || true
+            rmdir "$MOUNT_DIR" || true
+          }
+          trap cleanup EXIT
+
+          APP_DIR="$MOUNT_DIR/LinkedIn Handler.app"
+          test -d "$APP_DIR"
+          test -x "$APP_DIR/Contents/MacOS/LinkedIn Handler"
+          test -x "$APP_DIR/Contents/Resources/backend/linkedin-handler-backend"
+          test -x "$APP_DIR/Contents/Resources/llama/llama-server"
+          test -x "$APP_DIR/Contents/Resources/backend/linkedin-handler-ocr"
+
+          file "$APP_DIR/Contents/Resources/backend/linkedin-handler-backend" | grep -q "${{ matrix.file_arch }}"
+          file "$APP_DIR/Contents/Resources/llama/llama-server" | grep -q "${{ matrix.file_arch }}"
+          file "$APP_DIR/Contents/Resources/backend/linkedin-handler-ocr" | grep -q "${{ matrix.file_arch }}"
+
+          DYLD_LIBRARY_PATH="$APP_DIR/Contents/Resources/llama" "$APP_DIR/Contents/Resources/llama/llama-server" --version
+          DYLD_LIBRARY_PATH="$APP_DIR/Contents/Resources/llama" "$APP_DIR/Contents/Resources/llama/llama-server" --list-devices || true
+
+          OCR_TMP="$(mktemp -d)/cert.png"
+          ./backend/.venv/bin/python -c "from PIL import Image, ImageDraw; im = Image.new('RGB', (800, 240), 'white'); d = ImageDraw.Draw(im); d.text((40, 80), 'LINKEDIN HANDLER MACOS VISION OCR TEST', fill='black'); im.save('$OCR_TMP')"
+          "$APP_DIR/Contents/Resources/backend/linkedin-handler-ocr" "$OCR_TMP"
+
+          DATA_TMP="$(mktemp -d)"
+          LINKEDIN_HANDLER_DATA_DIR="$DATA_TMP" DESKTOP_API_SECRET="ci-smoke-secret" "$APP_DIR/Contents/Resources/backend/linkedin-handler-backend" &
+          BACK_PID=$!
+          for i in $(seq 1 40); do
+            if curl -sf http://127.0.0.1:8765/health; then
+              echo ""
+              break
+            fi
+            sleep 0.5
+          done
+          curl -sf -H "X-Desktop-Token: ci-smoke-secret" http://127.0.0.1:8765/api/ai/setup | head -c 400
+          echo ""
+          test -f "$DATA_TMP/linkedin_handler.db"
+          test -f "$DATA_TMP/.master.key.dpapi"
+          kill "$BACK_PID" || true
+          wait "$BACK_PID" 2>/dev/null || true
+
+      - name: Upload macOS DMG and SHA256 artifact (${{ matrix.arch }})
+        uses: actions/upload-artifact@v4
+        with:
+          name: linkedin-handler-macos-${{ matrix.arch }}
+          path: |
+            linkedin-handler/release/${{ matrix.dmg_name }}
+            linkedin-handler/release/${{ matrix.dmg_name }}.sha256
+          retention-days: 30
+          if-no-files-found: error
