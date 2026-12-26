@@ -6,7 +6,7 @@ import importlib
 import os
 import sys
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 
 def ensure_pilot_backend_on_path() -> Path | None:
@@ -66,10 +66,13 @@ PostWriterOutput: Any = _import_attr("app.agents.schemas", "PostWriterOutput")
 ProjectIntelligenceInput: Any = _import_attr("app.agents.schemas", "ProjectIntelligenceInput")
 ProjectIntelligenceOutput: Any = _import_attr("app.agents.schemas", "ProjectIntelligenceOutput")
 
+AIIncompleteResponseError: Any = _import_attr("app.ai.client", "AIIncompleteResponseError")
 AIUsageMetrics: Any = _import_attr("app.ai.client", "AIUsageMetrics")
+AIValidationError: Any = _import_attr("app.ai.client", "AIValidationError")
 OllamaClient: Any = _import_attr("app.ai.client", "OllamaClient")
 OllamaModelUnavailableError: Any = _import_attr("app.ai.client", "OllamaModelUnavailableError")
 OllamaUnavailableError: Any = _import_attr("app.ai.client", "OllamaUnavailableError")
+StructuredGenerationResult: Any = _import_attr("app.ai.client", "StructuredGenerationResult")
 get_ollama_availability: Any = _import_attr("app.ai.client", "get_ollama_availability")
 
 fetch_authorized_github_project: Any = _import_attr("app.ai.untrusted", "fetch_authorized_github_project")
@@ -77,7 +80,10 @@ parse_github_repo_slug: Any = _import_attr("app.ai.untrusted", "parse_github_rep
 sanitize_untrusted_text: Any = _import_attr("app.ai.untrusted", "sanitize_untrusted_text")
 validate_safe_public_url: Any = _import_attr("app.ai.untrusted", "validate_safe_public_url")
 
-PilotSettings: Any = _import_attr("app.core.config", "Settings")
+if TYPE_CHECKING:
+    type PilotSettings = Any
+else:
+    PilotSettings: Any = _import_attr("app.core.config", "Settings")
 
 AppError: Any = _import_attr("app.core.exceptions", "AppError")
 AuthorizationError: Any = _import_attr("app.core.exceptions", "AuthorizationError")
@@ -105,7 +111,9 @@ TokenCipher: Any = _import_attr("app.linkedin.crypto", "TokenCipher")
 hash_oauth_state: Any = _import_attr("app.linkedin.crypto", "hash_oauth_state")
 
 __all__ = [
+    "AIIncompleteResponseError",
     "AIUsageMetrics",
+    "AIValidationError",
     "AppError",
     "AuthorizationError",
     "ConflictError",
@@ -131,6 +139,7 @@ __all__ = [
     "ProjectIntelligenceInput",
     "ProjectIntelligenceOutput",
     "ServiceUnavailableError",
+    "StructuredGenerationResult",
     "TokenCipher",
     "UpstreamAIError",
     "configure_logging",

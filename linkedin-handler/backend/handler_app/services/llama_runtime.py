@@ -19,11 +19,14 @@ from pydantic import BaseModel, ValidationError
 
 from handler_app.ai_desktop import DesktopAILengthError
 from handler_app.pilot_reuse import (
+    AIIncompleteResponseError,
     AIUsageMetrics,
+    AIValidationError,
     OllamaClient,
     OllamaModelUnavailableError,
     OllamaUnavailableError,
     PilotSettings,
+    StructuredGenerationResult,
     UpstreamAIError,
     get_logger,
     redact_sensitive_text,
@@ -183,12 +186,6 @@ class DesktopLlamaCppClient(OllamaClient):
         token_limit: int,
         temperature: float | None,
     ):
-        from app.ai.client import (  # type: ignore[import-not-found]
-            AIIncompleteResponseError,
-            AIValidationError,
-            StructuredGenerationResult,
-        )
-
         payload: dict[str, object] = {
             "model": self.active_model_id,
             "messages": [
@@ -313,7 +310,6 @@ class DesktopLlamaCppClient(OllamaClient):
         **_extra: object,
     ):
         del model
-        from app.ai.client import AIIncompleteResponseError, AIValidationError  # type: ignore[import-not-found]
 
         configured_limit = max(256, max_output_tokens or self.settings.ollama_num_predict)
         try:
