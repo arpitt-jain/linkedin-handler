@@ -1,27 +1,37 @@
-# LinkedIn Handler — Windows Desktop Application
+# LinkedIn Handler — Desktop Application
 
-Personal AI-powered LinkedIn desktop management application built with **Electron**, **TypeScript + React**, **FastAPI**, and local **Ollama (`qwen3.5:4b`)**, reusing verified AI agents and LinkedIn API clients from `linkedin_pilot`.
+Cross-platform **Electron + React + FastAPI** desktop workspace with embedded **`llama.cpp`** local AI (`Qwen 3.5 4B Q4_K_M` downloaded on first launch).
 
-## Windows Development Launch Command
+See the repository root [README.md](../README.md), [CHANGELOG.md](../CHANGELOG.md), and [docs/ARCHITECTURE.md](../docs/ARCHITECTURE.md) for full architecture, security, and testing details.
+
+## Development Launch
 
 ```powershell
 cd linkedin-handler
+npm install
+cd backend
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1   # macOS: source .venv/bin/activate
+pip install -r requirements.txt pytest ruff pyinstaller
+cd ..
 npm run dev
 ```
 
-## Build Windows Installer
+## Build Installers
 
 ```powershell
-cd linkedin-handler
+# Windows x64 NSIS (.exe)
 npm run package:win
-```
 
-Output installer: `linkedin-handler/release/LinkedIn-Handler-Setup-1.0.0.exe`
+# macOS Apple Silicon (.dmg)
+npm run package:mac:arm64
+
+# macOS Intel x64 (.dmg)
+npm run package:mac:x64
+```
 
 ## Environment Variables (`linkedin-handler/.env`)
 
-- `OLLAMA_BASE_URL=http://localhost:11434`
-- `OLLAMA_MODEL=qwen3.5:4b`
 - `LINKEDIN_CLIENT_ID=<your-client-id>`
 - `LINKEDIN_CLIENT_SECRET=<your-client-secret>`
 - `LINKEDIN_REDIRECT_URI=http://127.0.0.1:8765/api/linkedin/oauth/callback`
@@ -37,4 +47,4 @@ Output installer: `linkedin-handler/release/LinkedIn-Handler-Setup-1.0.0.exe`
    - **Share on LinkedIn** (`w_member_social`)
 3. Under **Auth -> OAuth 2.0 settings -> Authorized redirect URLs for your app**, add:
    `http://127.0.0.1:8765/api/linkedin/oauth/callback`
-4. Copy **Client ID** and **Client Secret** into `linkedin-handler/.env` or the **LinkedIn Account** page inside the app.
+4. Copy **Client ID** and **Client Secret** into `linkedin-handler/.env` or configure them inside the **Settings** page in the app.
