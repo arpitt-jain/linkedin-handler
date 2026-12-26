@@ -58,7 +58,7 @@ def create_desktop_app(
 
     app = FastAPI(
         title=settings.app_name,
-        version="1.0.1",
+        version="1.1.0-beta.1",
         docs_url=None,
         redoc_url=None,
         lifespan=lifespan,

@@ -521,7 +521,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
           <div className="flex items-start justify-between gap-3">
             <BrandLogo />
             <span className="rounded border border-zinc-800 bg-[#0c0c0e] px-2 py-0.5 font-mono text-[11px] text-zinc-400">
-              v1.0.1 &middot; {/Mac|Darwin/i.test(navigator.platform) ? "macOS" : "Windows x64"}
+              v1.1.0-beta.1 &middot; {/Mac|Darwin/i.test(navigator.platform) ? "macOS" : "Windows x64"}
             </span>
           </div>
           <p className="text-xs leading-relaxed text-zinc-400">
